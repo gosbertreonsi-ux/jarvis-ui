@@ -55,7 +55,6 @@ export default function JarvisConsole() {
     socket.onmessage = (event) => {
       const data = JSON.parse(event.data);
       
-      // CHOOSE STREAM INGESTION ACTION: Telemetry tick stream or direct conversation payload
       if (data.status === "TELEMETRY") {
         setVitals(data.metrics);
       } else {
@@ -75,7 +74,7 @@ export default function JarvisConsole() {
       const SpeechConfig = (window as any).webkitSpeechRecognition || (window as any).SpeechRecognition;
       const recognizer = new SpeechConfig();
       recognizer.continuous = false;
-      recognizer.interimResults = false;
+      recognizer.interimResults = false; // BLOCKS INTERIM SOUND SPIKES FROM STREAMING
       recognizer.lang = 'en-US';
 
       recognizer.onstart = () => {
@@ -84,12 +83,23 @@ export default function JarvisConsole() {
       };
 
       recognizer.onresult = (event: any) => {
-        const capturedTextOutput = event.results.transcript;
-        setTerminalLogs(prev => [`🎙️ [COMMAND]: "${capturedTextOutput}"`, ...prev]);
-        
-        if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
-          socketRef.current.send(JSON.stringify({ command: capturedTextOutput }));
+        // STABILIZED FRAME BUFFER: Evaluates if the sentence structure is fully assembled before transmitting
+        const resultIndex = event.resultIndex;
+        if (event.results[resultIndex].isFinal || event.results[0].isFinal) {
+          const capturedTextOutput = event.results[resultIndex][0].transcript;
+          
+          if (capturedTextOutput && capturedTextOutput.trim().length > 0) {
+            setTerminalLogs(prev => [`🎙️ [COMMAND]: "${capturedTextOutput.trim()}"`, ...prev]);
+            
+            if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
+              socketRef.current.send(JSON.stringify({ command: String(capturedTextOutput.trim()) }));
+            }
+          }
         }
+      };
+
+      recognizer.onerror = () => {
+        setTerminalLogs(prev => ["⚠️ Cognitive error processing speech frequency modules.", ...prev]);
       };
 
       recognizer.onend = () => {
@@ -100,8 +110,10 @@ export default function JarvisConsole() {
       recognitionRef.current = recognizer;
     }
 
-    return () => socket.close();
-  }, []);
+    return () => {
+      socket.close();
+    };
+  }, [systemAction]);
 
   const triggerVoiceCaptureSession = () => {
     if (!recognitionRef.current) {
@@ -124,7 +136,7 @@ export default function JarvisConsole() {
           </div>
         </div>
 
-        {/* REAT-TIME HARDWARE SENSOR MONITOR BARS */}
+        {/* REAL-TIME HARDWARE SENSOR MONITOR BARS */}
         <div className="flex items-center justify-center gap-6 bg-slate-900/60 border border-slate-900 px-4 py-2 rounded-xl">
           <div className="flex items-center gap-2">
             {vitals.isCharging ? <BatteryCharging className="h-4 w-4 text-emerald-400" /> : <Battery className="h-4 w-4 text-cyan-400" />}
@@ -156,7 +168,7 @@ export default function JarvisConsole() {
             systemAction === 'VAULT_LOCK' ? 'border-rose-900 text-rose-400 bg-rose-950/20' : 'border-slate-800 text-cyan-400'
           }`}>
             {systemAction === 'VAULT_LOCK' ? <ShieldAlert className="h-3.5 w-3.5 animate-bounce" /> : <Shield className="h-3.5 w-3.5" />}
-            <span className="text-[10px] font-bold uppercase tracking-wider">{systemAction === 'VAULT_LOCK' ? 'Vault Perimeter Sealed' : 'Vault System Armed'}</span>
+            <span className="text-[10px] font-bold uppercase tracking-wider">{systemAction === 'VAULT_LOCK' ? 'Vault Sealed' : 'Vault Armed'}</span>
           </div>
           <div className="flex items-center gap-2 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded text-xs">
             <Radio className={`h-3 w-3 ${isConnected ? 'text-cyan-400 animate-pulse' : 'text-rose-500'}`} />
@@ -197,23 +209,28 @@ export default function JarvisConsole() {
         </div>
 
         <div className="w-full max-w-xl text-center bg-slate-900/40 border border-slate-900 p-4 rounded-xl min-h-16 flex items-center justify-center shadow-inner">
-          <p className={`text-xs tracking-wide leading-relaxed font-sans ${
-            systemAction === "LISTENING" ? 'text-cyan-300 italic' : 
-            systemAction === "VAULT_LOCK" ? 'text-rose-300 font-semibold' : 'text-slate-300'
-          }`}>
-            "{jarvisThought}"
-          </p>
-        </div>
-      </section>
-
-      {/* MATRIX TERMINAL ACTIVITY FEED CONTAINER */}
-      <section className="bg-slate-900 border border-slate-800 p-4 rounded-xl max-h-48 overflow-y-auto flex flex-col gap-1.5 scrollbar-thin">
+        <p className={`text-xs tracking-wide leading-relaxed font-sans ${ systemAction === "LISTENING" ? 'text-cyan-300 italic' :  systemAction === "VAULT_LOCK" ? 'text-rose-300 font-semibold' : 'text-slate-300' }`}>
+          {jarvisThought}
+        </p>
         {terminalLogs.map((log, index) => (
-          <p key={index} className="text-[11px] text-slate-400 font-mono">
+          <p key={index} className={`text-xs tracking-wide leading-relaxed font-sans ${ log.includes('[JARVIS]') ? 'text-cyan-300' : log.includes('[COMMAND]') ? 'text-amber-400' : 'text-slate-300' }`}>
             {log}
           </p>
         ))}
-      </section>  
+        </div>
+      </section>
+
+      {/* TERMINAL LOGS PANEL */} 
+      <footer className="bg-slate-900/40 border-t border-slate-800 p-4 rounded-xl shadow-inner">
+        <div className="max-h-48 overflow-y-auto scrollbar-thin scrollbar-thumb-slate-700 scrollbar-track-slate-900">
+          {terminalLogs.map((log, index) => (
+            <p key={index} className={`text-xs tracking-wide leading-relaxed font-sans ${ log.includes('[JARVIS]') ? 'text-cyan-300' : log.includes('[COMMAND]') ? 'text-amber-400' : 'text-slate-300' }`}>   
+            {log}
+            </p>
+          ))}
+        </div>  
+      </footer>
     </main>
   );
-}   
+} 
+
