@@ -10,6 +10,7 @@ import {
   Shield,
   ShieldAlert,
   Sparkles,
+  Terminal,
 } from 'lucide-react';
 
 interface TelemetryMetrics {
