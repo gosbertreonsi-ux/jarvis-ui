@@ -88,7 +88,7 @@ export default function JarvisConsole() {
 
     window.speechSynthesis.cancel();
 
-    if (recognitionRef.current && isListening) {
+    if (recognitionRef.current) {
       recognitionRef.current.stop();
     }
 
@@ -274,6 +274,10 @@ export default function JarvisConsole() {
       }
 
       if (socketRef.current) {
+        socketRef.current.onclose = null;
+        socketRef.current.onmessage = null;
+        socketRef.current.onerror = null;
+        socketRef.current.onopen = null;
         socketRef.current.close();
         socketRef.current = null;
       }
@@ -296,7 +300,8 @@ export default function JarvisConsole() {
       return;
     }
 
-    window.speechSynthesis.cancel();
+    if (!isConnected) { setJarvisThought('Connect to the local JARVIS service before starting voice capture.'); return; }
+    window.speechSynthesis?.cancel();
 
     try {
       recognitionRef.current.start();
