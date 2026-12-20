@@ -505,7 +505,7 @@ export default function JarvisConsole() {
           <p
             className={`text-xs tracking-wide leading-relaxed font-sans ${thoughtTextClass}`}
           >
-            "{jarvisThought}"
+            &quot;{jarvisThought}&quot;
           </p>
         </div>
 
