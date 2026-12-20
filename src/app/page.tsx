@@ -139,30 +139,32 @@ export default function JarvisConsole() {
 
       setTerminalLogs((previousLogs) => [
         '🟢 Neural Network Pipeline Connected successfully.',
-        ...previousLogs,
+        ...previousLogs.slice(0, 199),
       ]);
     };
 
     socket.onmessage = (event) => {
       try {
+        if (typeof event.data !== 'string' || event.data.length > 65536) throw new Error('Invalid message size');
         const data: JarvisMessage = JSON.parse(event.data);
+        if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Invalid message');
 
         if (data.status === 'TELEMETRY' && data.metrics) {
           setVitals(data.metrics);
           return;
         }
 
-        if (data.text) {
+        if (typeof data.text === 'string' && data.text.length <= 4000) {
           setJarvisThought(data.text);
           vocalizeJarvisSpeech(data.text);
 
-          if (data.action) {
+          if (typeof data.action === 'string' && data.action.length <= 100) {
             setSystemAction(data.action);
           }
 
           setTerminalLogs((previousLogs) => [
             `🤖 [JARVIS]: ${data.text}`,
-            ...previousLogs,
+            ...previousLogs.slice(0, 199),
           ]);
         }
       } catch (error) {
@@ -170,7 +172,7 @@ export default function JarvisConsole() {
 
         setTerminalLogs((previousLogs) => [
           '⚠️ [SYSTEM]: Invalid response received from neural pipeline.',
-          ...previousLogs,
+          ...previousLogs.slice(0, 199),
         ]);
       }
     };
@@ -180,7 +182,7 @@ export default function JarvisConsole() {
 
       setTerminalLogs((previousLogs) => [
         '⚠️ Pipeline communication error.',
-        ...previousLogs,
+        ...previousLogs.slice(0, 199),
       ]);
     };
 
@@ -190,7 +192,7 @@ export default function JarvisConsole() {
 
       setTerminalLogs((previousLogs) => [
         '🔴 Pipeline connection split from machine interface.',
-        ...previousLogs,
+        ...previousLogs.slice(0, 199),
       ]);
     };
 
@@ -236,13 +238,13 @@ export default function JarvisConsole() {
 
           const finalString = capturedText.trim();
 
-          if (!finalString) {
+          if (!finalString || finalString.length > 500) {
             return;
           }
 
           setTerminalLogs((previousLogs) => [
             `🎙️ [COMMAND]: "${finalString}"`,
-            ...previousLogs,
+            ...previousLogs.slice(0, 199),
           ]);
 
           if (
